@@ -1,7 +1,7 @@
 % Lab 12 - Data Pipeline Automation: laporan singkat & lessons learned
-% Build: xelatex Lab12_Report.tex   (results/ = output asli dari codespace)
-\documentclass[10pt,a4paper]{article}
-\usepackage[margin=2cm]{geometry}
+% Build: xelatex Lab12_Report.tex   (results/ = output asli dari codespace, dipakai di Lampiran)
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
 \usepackage{fontspec}
 \setmainfont{Arial}
 \setmonofont{Consolas}
@@ -13,211 +13,297 @@
 \usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
 \usepackage{fancyhdr}
+\usepackage{needspace}
 \usepackage[most]{tcolorbox}
 
 \definecolor{accent}{HTML}{1F4E79}
-\titleformat{\section}{\large\bfseries\color{accent}}{}{0pt}{}
-\titleformat{\subsection}{\normalsize\bfseries}{}{0pt}{}
-\titlespacing*{\section}{0pt}{10pt}{4pt}
-\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\definecolor{ok}{HTML}{1E7B34}
+\definecolor{bad}{HTML}{B3261E}
+\definecolor{skip}{HTML}{8A6D00}
+\titleformat{\section}{\Large\bfseries\color{accent}}{}{0pt}{}
+\titleformat{\subsection}{\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
 \setlength{\emergencystretch}{3em}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{4pt}
-\setlist{nosep,leftmargin=1.2em}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.25}
+\setlist{itemsep=2pt,leftmargin=1.3em}
 \pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
 \fancyfoot[R]{\footnotesize\color{gray}Lab 12 · halaman \thepage}
 
-% \result{file}{judul}: tampilkan satu file output asli
+\newcommand{\OK}{\textcolor{ok}{\textbf{Berhasil}}}
+\newcommand{\BAD}{\textcolor{bad}{\textbf{Gagal}}}
+\newcommand{\NO}{\textcolor{skip}{\textbf{Tidak dijalankan}}}
+\newtcolorbox{intinya}{colback=accent!7,colframe=accent!7,boxrule=0pt,arc=2pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt}
+% \result{file}{judul}: satu output asli (hanya di Lampiran)
 \newcommand{\result}[2]{%
-  \par\smallskip\noindent\begin{minipage}{\linewidth}  % keep title + box on one page
+  \par\smallskip\noindent\begin{minipage}{\linewidth}
   {\small\textbf{#2}}\par\smallskip
   \VerbatimInput[fontsize=\fontsize{7}{8.4}\selectfont,frame=leftline,
     framerule=1.2pt,rulecolor=\color{accent},xleftmargin=4pt,framesep=5pt]{results/#1}
   \end{minipage}\par\smallskip}
-\newcommand{\code}[1]{\texttt{\small #1}}
-% kotak "Intinya" di awal tiap bagian
-\newtcolorbox{intinya}{colback=accent!6,colframe=accent!6,boxrule=0pt,arc=2pt,
-  left=6pt,right=6pt,top=4pt,bottom=4pt,fontupper=\small}
 
 \begin{document}
 
-{\LARGE\bfseries\color{accent} Lab 12 — Data Pipeline Automation}\par
+{\huge\bfseries\color{accent} Lab 12 — Otomasi Pipeline Data}\par
+\medskip
+{\large Laporan singkat \& pelajaran yang didapat}\par
 \smallskip
-Laporan singkat \& lessons learned \quad·\quad repo: \url{https://github.com/dnday/lab12-pipeline-automation}
+{\small Repo: \url{https://github.com/dnday/lab12-pipeline-automation}\par}
+{\small Dikerjakan di GitHub Codespaces\par}
 
-\smallskip
-\begin{tabularx}{\linewidth}{@{}lY@{}}
-\toprule
-Lingkungan & GitHub Codespaces (Part A, Option 1) \\
-Tools & Python 3.12 · Apache Airflow 3.4.0 · dbt Core 1.12.7 + dbt-duckdb 1.11.1 · DuckDB 2.0 \\
-Cara uji & Lab diulang dari awal (\code{make reset}). Semua kotak output di bawah adalah hasil asli dari run itu. \\
-\bottomrule
-\end{tabularx}
+% ==================================================================
+\section{Lab ini tentang apa?}
+Di Practice 10 kita punya \textbf{satu script Python} yang mengerjakan semuanya: baca file CSV,
+bersihkan data, susun tabel, cek kualitas, lalu cetak laporan. Masalahnya, script itu harus
+\textbf{dijalankan manual}, dan kalau ada yang salah, kita harus membaca seluruh script untuk mencari letak masalahnya.
 
-% ------------------------------------------------------------------
-\section{Gambaran besar}
-Di Practice 10 semua pekerjaan ada di \textbf{satu script Python} yang harus dijalankan manual.
-Di lab ini pekerjaan yang sama dipecah menjadi beberapa langkah, dan tiap langkah punya alat sendiri:
+Di lab ini pekerjaan yang sama dibagi menjadi \textbf{5 langkah kecil}, dan tiap langkah dijalankan oleh alat khusus:
 
-\begin{tabularx}{\linewidth}{@{}llY@{}}
-\toprule
-Langkah & Alat & Fungsinya \\ \midrule
-1. Extract + Load & Python + DuckDB & Salin file CSV apa adanya ke tabel \code{raw.*} \\
-2. Transform & dbt & Bersihkan data (\code{staging.*}), lalu bentuk star schema (\code{dw.*}) \\
-3. Cek kualitas & dbt test & Cek otomatis: tidak ada ID dobel, tidak kosong, tidak ada ID yatim \\
-4. Jadwal & Airflow & Menjalankan semua langkah tiap hari, dengan retry dan log \\
-5. Lingkungan & Codespaces / Docker & Semua orang memakai versi tools yang sama \\
-\bottomrule
-\end{tabularx}
-
-% ------------------------------------------------------------------
-\section{Part B — Menjalankan pipeline secara manual}
-\begin{intinya}
-\textbf{Intinya:} semua langkah berhasil. 3 tabel mentah dimuat, 12 model dbt dibangun, dan
-19 test hasilnya \textbf{18 lulus, 1 peringatan, 0 error}.
-(Jumlahnya 19, bukan 18, karena sudah ada 1 test tambahan dari Part E.)
-\end{intinya}
-
-\result{b1_el.txt}{make el — CSV dimuat ke DuckDB}
-\result{b2_tables.txt}{make tables — sejauh ini baru ada tabel raw.*}
-\result{b3_transform.txt}{make transform — dbt membangun staging dan dw}
-\result{b4_test.txt}{make test — cek kualitas data}
-
-\subsection{B1 — Baris pandas mana yang sama dengan SQL di \code{stg\_sales.sql}?}
-\begin{tabularx}{\linewidth}{@{}llY@{}}
-\toprule
-pandas (Practice 10) & SQL di dbt & Artinya \\ \midrule
-\code{to\_datetime(errors="coerce")} & \code{try\_cast(... as date)} & tanggal rusak jadi NULL, tidak error \\
-\code{to\_numeric(...).fillna(0)} & \code{coalesce(try\_cast(...), 0)} & quantity kosong/rusak jadi 0 \\
-\code{drop\_duplicates("order\_id")} & \code{qualify row\_number() ... = 1} & simpan 1 baris per order\_id \\
-buang quantity negatif & \code{where quantity >= 0} & baris minus dibuang \\
-\bottomrule
-\end{tabularx}
-
-\subsection{B2 — Di raw ada 244 baris, di fact 241. Ke mana 3 baris?}
-Tiga baris dibuang satu per satu karena datanya memang salah:
-\result{b5_counts.txt}{Jumlah baris di tiap tahap}
-\result{b6_dropped.txt}{Baris yang dibuang (dilihat di raw.sales)}
-\begin{tabularx}{\linewidth}{@{}Yrl@{}}
-\toprule
-Tahap & Baris & Yang dibuang \\ \midrule
-\code{raw.sales} (data mentah) & 244 & — \\
-hapus duplikat & 243 & order 1011 (muncul 2 kali) \\
-\code{where quantity >= 0} $\rightarrow$ \code{staging.stg\_sales} & 242 & order 1241 (quantity $-1$) \\
-\code{where order\_date is not null} $\rightarrow$ \code{dw.fact\_sales} & 241 & order 1242 (tanggal \code{not-a-date}) \\
-\bottomrule
-\end{tabularx}
-
-\subsection{B3 — Test mana yang memberi peringatan? Kenapa bukan error?}
-Test-nya \code{not\_null\_stg\_sales\_order\_date}, karena ada 1 baris (order 1242) yang tanggalnya kosong.
-Di \code{staging/schema.yml} test ini diberi \code{severity: warn}.
-Alasannya: masalah ini \textbf{sudah diketahui dan sudah ditangani}. Barisnya tetap disimpan di staging
-supaya bisa dicek, tapi tidak masuk ke \code{fact\_sales}. Jadi cukup dilaporkan, pipeline tidak perlu berhenti.
-\result{b7_warn_row.txt}{Baris penyebab peringatan}
-
-\subsection{B4 — Bagaimana dbt tahu \code{stg\_sales} harus dibuat sebelum \code{fact\_sales}?}
-Dari \code{\{\{ ref('stg\_sales') \}\}} di dalam \code{fact\_sales.sql}. dbt membaca semua \code{ref()} dan
-\code{source()}, lalu menyusun sendiri urutannya. Kita tidak perlu menulis urutan secara manual.
-
-% ------------------------------------------------------------------
-\section{Part C — Airflow yang menjalankan}
-\begin{intinya}
-\textbf{Intinya:} DAG \code{retail\_pipeline} dinyalakan lalu di-trigger. Semua task berwarna hijau (success).
-Tabel pendapatan bulanan muncul di log task \code{report}.
-\end{intinya}
-\result{c1_run.txt}{Hasil run (6 task: 5 dari lab + export\_monthly\_revenue dari Part E)}
-\result{c2_report.txt}{Log task report — pendapatan per bulan per kategori}
-\result{c3_xcom.txt}{XCom — nilai yang dikirim antar task}
-
-\subsection{Yang dicari di \code{dags/retail\_pipeline.py}}
-\begin{tabularx}{\linewidth}{@{}lY@{}}
-\toprule
-Jadwal & \code{schedule="@daily"}: jalan otomatis tiap hari jam 00:00. \code{catchup=False}: hari yang terlewat tidak dijalankan ulang. \\
-Retry & Kalau gagal, dicoba lagi 1 kali setelah 20 detik. Khusus \code{dbt\_test} tidak di-retry (\code{retries=0}). \\
-Urutan task & \code{loaded >> dbt\_run >> dbt\_test >> report() >> export\_monthly\_revenue()} \\
-\bottomrule
-\end{tabularx}
-
-% ------------------------------------------------------------------
-\section{Part D — Otomasi dalam praktik}
-\subsection{Skenario 1 — ada data baru (\code{make new-day})}
-\begin{intinya}
-\textbf{Intinya:} file penjualan Juli ditaruh di folder, DAG di-trigger, dan data Juli langsung muncul di laporan.
-\textbf{Tidak ada kode yang diubah.}
-\end{intinya}
-\result{d1_run.txt}{Run setelah file Juli masuk}
-\result{d1_july.txt}{Juli 2024 ada di laporan, raw.sales naik dari 244 ke 289}
-
-\subsection{Skenario 2 — data rusak masuk (\code{make break})}
-\begin{intinya}
-\textbf{Intinya:} ada penjualan untuk \code{customer\_id = 999}, padahal customer itu tidak ada.
-Task \code{dbt\_test} gagal (merah), jadi task \code{report} dan \code{export} \textbf{tidak dijalankan}.
-\end{intinya}
-\result{d2_badfile.txt}{Isi file rusak: data/raw/sales\_2024\_08\_orphan.csv}
-\result{d2_run.txt}{Run gagal}
-\result{d2_test_log.txt}{Log dbt\_test — test yang gagal}
-\begin{itemize}
-\item \textbf{Task yang merah:} \code{dbt\_test}. Test \code{relationships} mengecek bahwa setiap customer\_id
-      di \code{fact\_sales} ada di \code{dim\_customer}. Customer 999 tidak ada, jadi test gagal.
-\item \textbf{Task yang tidak jalan:} \code{report} dan \code{export\_monthly\_revenue} (\code{upstream\_failed}).
-      Ini bagus: tidak ada laporan atau CSV yang dibuat dari data rusak.
-\end{itemize}
-\result{d3_fixed_run.txt}{Setelah make fix — semua hijau lagi}
-
-\subsection{Diskusi — apakah data rusak sudah terlanjur masuk ke warehouse?}
-\textbf{Ya.} \code{dbt\_run} sudah menulis datanya \emph{sebelum} \code{dbt\_test} mengeceknya.
-Urutannya ``simpan dulu, cek belakangan'':
-\result{d2_bad_row.txt}{SELECT * FROM dw.fact\_sales WHERE customer\_id = 999}
-Petunjuk soal: \code{dbt build}. Perintah ini menjalankan test \textbf{langsung setelah} tiap model dibuat,
-dan melewati (SKIP) model berikutnya kalau test-nya gagal:
-\result{d2_dbt_build.txt}{dbt build dengan file rusak}
-Hasilnya: \code{fact\_sales} tetap dibuat, karena test baru jalan setelah tabelnya jadi.
-Yang di-SKIP hanya mart yang memakai \code{fact\_sales} \emph{dan} \code{dim\_customer} sekaligus
-(\code{mart\_sales\_region\_month}, \code{mart\_top\_customers}). Itu karena test yang gagal memang bergantung ke dua tabel tersebut.
-
-\textbf{Cara mencegah data rusak sebelum masuk warehouse:} pasang test lebih awal, di tahap staging.
-Contohnya test \code{relationships} di \code{stg\_sales.customer\_id} $\rightarrow$ \code{stg\_customers}.
-Lalu pakai \code{dbt build}, supaya kalau test staging gagal, semua tabel \code{dw} tidak dibuat.
-
-% ------------------------------------------------------------------
-\section{Part E — Latihan}
-\begin{intinya}
-\textbf{Intinya:} 4 tabel analisis baru, 1 test baru, dan 1 task baru di DAG. Semuanya berhasil
-(12 model OK, test 18 lulus + 1 peringatan, DAG 6 task hijau).
-\end{intinya}
 \begin{tabularx}{\linewidth}{@{}rlY@{}}
 \toprule
-No & File / tugas & Isinya \\ \midrule
-1 & \code{mart\_sales\_region\_month} & penjualan per region per bulan \\
-2 & \code{mart\_top5\_products\_per\_category} & 5 produk terlaris per kategori (\code{row\_number()} + \code{qualify}) \\
-3 & \code{mart\_revenue\_growth} & pertumbuhan pendapatan dibanding bulan lalu (\code{lag()}) \\
-4 & \code{mart\_top\_customers} & 10 customer dengan belanja terbesar \\
-5 & test baru & \code{accepted\_values}: kategori hanya boleh Electronics, Furniture, Accessories \\
-6 & task baru & \code{export\_monthly\_revenue}: simpan hasil ke \code{data/export/monthly\_revenue.csv} \\
+ & \textbf{Langkah} & \textbf{Penjelasan sederhana} \\ \midrule
+1 & Cek file & Memastikan file data penjualan, customer, dan produk ada \\
+2 & Muat data & Menyalin isi file CSV apa adanya ke database (DuckDB) \\
+3 & Olah data & Membersihkan data dan menyusunnya jadi tabel siap pakai (dbt) \\
+4 & Cek kualitas & Pemeriksaan otomatis, misalnya tidak boleh ada ID dobel (dbt test) \\
+5 & Laporan & Menampilkan total penjualan per bulan \\
 \bottomrule
 \end{tabularx}
 
-\result{e1_transform_test.txt}{make transform test — bagian yang baru}
-\result{e_mart_sales_region_month.txt}{1. Penjualan per region per bulan (12 baris pertama)}
-\result{e_mart_top5_products_per_category.txt}{2. Produk terlaris per kategori}
-\result{e_mart_revenue_growth.txt}{3. Pertumbuhan pendapatan bulanan (growth\_pct dalam persen)}
-\result{e_mart_top_customers.txt}{4. Customer dengan belanja terbesar}
-\result{e2_export.txt}{6. Isi file data/export/monthly\_revenue.csv (baris awal)}
+\textbf{Airflow} menjalankan kelima langkah ini secara otomatis \textbf{setiap hari}, berurutan.
+Kalau ada langkah yang gagal, langkah berikutnya tidak dijalankan.
 
-\textbf{Masalah yang ditemui:} DuckDB belum mendukung \code{QUALIFY} bersama \code{GROUP BY ALL}.
-Solusinya: tulis kolomnya satu per satu, \code{group by p.category, p.product\_name}.
+% ==================================================================
+\section{Part B — Menjalankan langkah-langkahnya sendiri}
+\begin{intinya}
+\textbf{Hasil:} semua langkah berhasil. Data masuk, tabel terbentuk, dan dari 19 pemeriksaan kualitas,
+\textbf{18 lulus dan 1 memberi peringatan} (peringatan ini memang disengaja, lihat pertanyaan 3).
+\end{intinya}
 
-% ------------------------------------------------------------------
-\section{Lessons learned}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+\textbf{Data yang dimuat} & 20 customer, 10 produk, 244 baris penjualan \\
+\textbf{Tabel yang dibuat} & 12 tabel (data bersih, tabel dimensi, tabel fakta, tabel laporan) \\
+\textbf{Pemeriksaan kualitas} & 19 pemeriksaan: 18 lulus, 1 peringatan, 0 gagal \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Pertanyaan 1 — Pembersihan data di pandas vs di dbt}
+Semua pembersihan yang dulu dilakukan dengan pandas sekarang ditulis sebagai SQL di dbt.
+Tugasnya sama persis:
+
+\begin{tabularx}{\linewidth}{@{}YY@{}}
+\toprule
+\textbf{Tugas pembersihan} & \textbf{Apa yang terjadi} \\ \midrule
+Ubah teks menjadi tanggal & Kalau tanggalnya rusak, diisi kosong (tidak bikin error) \\
+Ubah quantity menjadi angka & Kalau kosong atau rusak, diisi 0 \\
+Hapus pesanan dobel & Tiap nomor pesanan hanya disimpan 1 kali \\
+Buang quantity negatif & Baris dengan quantity minus dibuang \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Pertanyaan 2 — Data mentah ada 244 baris, hasil akhir 241. Ke mana 3 baris?}
+Tiga baris dibuang karena datanya salah. Dibuang satu per satu:
+
+\begin{tabularx}{\linewidth}{@{}Yrl@{}}
+\toprule
+\textbf{Tahap} & \textbf{Jumlah baris} & \textbf{Yang dibuang} \\ \midrule
+Data mentah & 244 & — \\
+Setelah hapus pesanan dobel & 243 & Pesanan 1011 (tercatat 2 kali) \\
+Setelah buang quantity negatif & 242 & Pesanan 1241 (quantity $-1$) \\
+Setelah buang tanggal kosong (hasil akhir) & 241 & Pesanan 1242 (tanggal tertulis ``not-a-date'') \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Pertanyaan 3 — Kenapa ada 1 peringatan, bukan error?}
+Peringatannya muncul karena pesanan 1242 tidak punya tanggal yang benar.
+Ini sengaja dibuat \textbf{peringatan saja}, karena masalahnya sudah diketahui dan sudah ditangani:
+baris itu tidak ikut masuk ke hasil akhir. Jadi cukup diberi tahu, pipeline tidak perlu dihentikan.
+
+\subsection{Pertanyaan 4 — Bagaimana dbt tahu urutan membuat tabel?}
+Setiap file SQL menyebutkan tabel lain yang dibutuhkannya. Contohnya, tabel fakta penjualan menyebut
+``saya butuh data penjualan yang sudah bersih''. Dari situ dbt menyusun urutannya sendiri:
+data bersih dibuat dulu, baru tabel fakta. Kita tidak perlu mengatur urutannya.
+
+% ==================================================================
+\section{Part C — Airflow yang menjalankan}
+\begin{intinya}
+\textbf{Hasil:} pipeline dijalankan lewat Airflow dan \textbf{semua langkah berhasil}.
+Laporan penjualan bulanan muncul otomatis di log.
+\end{intinya}
+
+\begin{tabularx}{\linewidth}{@{}rYl@{}}
+\toprule
+ & \textbf{Langkah} & \textbf{Status} \\ \midrule
+1 & Cek file & \OK \\
+2 & Muat data (20 customer, 10 produk, 244 penjualan) & \OK \\
+3 & Olah data & \OK \\
+4 & Cek kualitas & \OK \\
+5 & Laporan & \OK \\
+6 & Simpan laporan ke file CSV (tambahan dari Part E) & \OK \\
+\bottomrule
+\end{tabularx}
+
+\textbf{Pengaturan di file DAG:}
+\begin{itemize}
+\item \textbf{Jadwal:} jalan otomatis setiap hari jam 00:00. Hari yang terlewat tidak dijalankan ulang.
+\item \textbf{Coba ulang:} kalau sebuah langkah gagal, dicoba sekali lagi setelah 20 detik.
+      Pengecualiannya langkah cek kualitas: tidak dicoba ulang, karena data yang salah tidak akan benar sendiri.
+\item \textbf{Urutan:} ditulis dengan tanda \texttt{>>}, yaitu cek file $\rightarrow$ muat $\rightarrow$ olah
+      $\rightarrow$ cek kualitas $\rightarrow$ laporan.
+\end{itemize}
+
+% ==================================================================
+\section{Part D — Otomasi dalam praktik}
+\subsection{Skenario 1 — Data bulan Juli masuk}
+\begin{intinya}
+File penjualan Juli ditaruh di folder data, lalu pipeline dijalankan lagi.
+\textbf{Data Juli langsung muncul di laporan tanpa mengubah kode sama sekali.}
+Jumlah baris penjualan naik dari 244 menjadi 289.
+\end{intinya}
+
+\subsection{Skenario 2 — Data rusak masuk}
+\begin{intinya}
+Masuk file berisi penjualan untuk \textbf{customer nomor 999, padahal customer itu tidak ada}.
+Pemeriksaan kualitas mendeteksinya, dan pipeline \textbf{berhenti sebelum membuat laporan}.
+\end{intinya}
+
+\begin{tabularx}{\linewidth}{@{}rYl@{}}
+\toprule
+ & \textbf{Langkah} & \textbf{Status} \\ \midrule
+1 & Cek file & \OK \\
+2 & Muat data & \OK \\
+3 & Olah data & \OK \\
+4 & Cek kualitas & \BAD{} — customer 999 tidak ditemukan \\
+5 & Laporan & \NO \\
+6 & Simpan ke CSV & \NO \\
+\bottomrule
+\end{tabularx}
+
+\textbf{Kenapa ini bagus?} Laporan tidak dibuat dari data yang salah, jadi tidak ada yang menerima angka keliru.
+Setelah file rusak dihapus dan pipeline dijalankan lagi, \textbf{semua langkah kembali berhasil}.
+
+\subsection{Diskusi — Apakah data rusak sudah terlanjur masuk database?}
+\textbf{Ya.} Langkah ``olah data'' sudah menyimpan baris rusak itu ke tabel hasil
+\emph{sebelum} langkah ``cek kualitas'' berjalan. Jadi urutannya \emph{simpan dulu, baru dicek}.
+
+\textbf{Solusinya:} lakukan pemeriksaan \textbf{lebih awal}, sebelum data disimpan ke tabel akhir.
+dbt punya perintah \texttt{dbt build} yang langsung memeriksa setiap tabel begitu selesai dibuat,
+lalu melewati tabel-tabel berikutnya kalau pemeriksaannya gagal. Saat dicoba, 2 tabel laporan memang tidak dibuat,
+tapi tabel fakta tetap terisi. Jadi pemeriksaan customer sebaiknya dipindah ke tahap paling awal (data bersih).
+
+% ==================================================================
+\section{Part E — Latihan: laporan tambahan}
+\begin{intinya}
+\textbf{Hasil:} 4 laporan baru, 1 pemeriksaan kualitas baru, dan 1 langkah baru di Airflow.
+Semuanya berhasil.
+\end{intinya}
+
+\needspace{14\baselineskip}
+\subsection{1 \& 3 — Penjualan per bulan dan pertumbuhannya (juta rupiah)}
+
+\begin{tabularx}{\linewidth}{@{}lrrrrY@{}}
+\toprule
+\textbf{Bulan 2024} & \textbf{Electronics} & \textbf{Furniture} & \textbf{Accessories} & \textbf{Total} & \textbf{Dibanding bulan lalu} \\ \midrule
+Januari  &  59,95 & 14,00 &  4,80 &  78,75 & — \\
+Februari & 163,60 &  8,00 &  9,55 & 181,15 & \textcolor{ok}{naik 130\%} \\
+Maret    & 102,90 & 21,80 &  6,95 & 131,65 & \textcolor{bad}{turun 27\%} \\
+April    &  45,00 & 31,80 &  7,15 &  83,95 & \textcolor{bad}{turun 36\%} \\
+Mei      &  84,05 & 19,50 &  6,00 & 109,55 & \textcolor{ok}{naik 30\%} \\
+Juni     & 105,85 & 16,50 &  8,20 & 130,55 & \textcolor{ok}{naik 19\%} \\
+Juli     &  54,15 & 16,40 & 10,75 &  81,30 & \textcolor{bad}{turun 38\%} \\
+\bottomrule
+\end{tabularx}
+
+Region dengan penjualan tertinggi: Januari \textbf{Sumatera} (34,2 jt), Februari \textbf{Kalimantan} (52,0 jt),
+Maret \textbf{Kalimantan} (40,4 jt).
+
+\subsection{2 — Produk terlaris per kategori}
+\begin{tabularx}{\linewidth}{@{}lYrr@{}}
+\toprule
+\textbf{Kategori} & \textbf{Produk (urutan terlaris)} & \textbf{Terjual} & \textbf{Penjualan} \\ \midrule
+Electronics & 1. Phone & 104 & 364,0 jt \\
+            & 2. Laptop & 25 & 187,5 jt \\
+            & 3. Monitor & 20 & 42,0 jt \\
+            & 4. Headphones & 88 & 22,0 jt \\
+Furniture   & 1. Chair & 67 & 93,8 jt \\
+            & 2. Table & 24 & 28,8 jt \\
+            & 3. Bookshelf & 6 & 5,4 jt \\
+Accessories & 1. Keyboard & 54 & 21,6 jt \\
+            & 2. Backpack & 60 & 21,0 jt \\
+            & 3. Mouse & 72 & 10,8 jt \\
+\bottomrule
+\end{tabularx}
+
+\subsection{4 — Customer dengan belanja terbesar (5 teratas)}
+\begin{tabularx}{\linewidth}{@{}rYlrr@{}}
+\toprule
+ & \textbf{Nama} & \textbf{Region} & \textbf{Pesanan} & \textbf{Total belanja} \\ \midrule
+1 & Nanda Pratama & Papua & 19 & 65,90 jt \\
+2 & Budi Santoso & Kalimantan & 17 & 64,20 jt \\
+3 & Sinta Dewi & Sulawesi & 21 & 57,55 jt \\
+4 & Putri Ayu & Papua & 17 & 55,65 jt \\
+5 & Fajar Nugroho & Sulawesi & 15 & 50,60 jt \\
+\bottomrule
+\end{tabularx}
+
+\subsection{5 \& 6 — Pemeriksaan baru dan langkah baru}
+\begin{itemize}
+\item \textbf{Pemeriksaan baru:} kategori produk hanya boleh Electronics, Furniture, atau Accessories. Hasil: \OK.
+\item \textbf{Langkah baru di Airflow:} setelah laporan dibuat, hasilnya otomatis disimpan ke file CSV
+      supaya bisa dibuka di Excel. Hasil: \OK.
+\end{itemize}
+
+\textbf{Kendala:} laporan produk terlaris sempat error karena ada cara penulisan SQL yang belum didukung DuckDB.
+Setelah ditulis dengan cara lain, laporannya berhasil.
+
+% ==================================================================
+\section{Pelajaran yang didapat}
 \begin{enumerate}
-\item \textbf{Pecah script jadi beberapa task.} Kalau ada yang rusak, Airflow langsung menunjukkan langkah mana yang merah, lengkap dengan log-nya.
-\item \textbf{Simpan data mentah dulu, bersihkan belakangan (ELT).} Tabel \code{raw.*} berisi data persis seperti aslinya, jadi setiap baris yang dibuang bisa dilacak (lihat B2).
-\item \textbf{Data jelek jangan bikin program crash.} \code{try\_cast} mengubah nilai rusak jadi NULL, lalu test yang melaporkannya. Masalahnya cukup diberi peringatan (\code{warn}) atau harus menghentikan pipeline (\code{error})? Itu keputusan bisnis.
-\item \textbf{\code{ref()} menentukan urutan.} dbt menyusun urutan build sendiri. Menambah tabel baru cukup dengan membuat file \code{.sql} baru.
-\item \textbf{Test baru berguna kalau jalan sebelum data dipakai.} Dengan \code{run} lalu \code{test}, data rusak sudah masuk \code{dw}. Pasang test lebih awal atau pakai \code{dbt build}.
-\item \textbf{Otomasi = data baru tanpa ubah kode.} Pola file \code{sales\_*.csv} dan jadwal harian membuat data Juli terbaca sendiri.
-\item \textbf{Retry untuk error sementara, bukan untuk data rusak.} Data rusak tidak akan benar sendiri kalau dicoba ulang, makanya \code{dbt\_test} memakai \code{retries=0}.
-\item \textbf{Lingkungan yang sama untuk semua orang.} Dev container memastikan versi Python, Airflow, dan dbt sama di komputer siapa pun.
+\item \textbf{Pekerjaan besar lebih mudah diurus kalau dipecah jadi langkah kecil.}
+      Kalau ada error, langsung kelihatan langkah mana yang gagal.
+\item \textbf{Simpan data asli dulu, baru dibersihkan.} Data asli tetap ada, jadi setiap baris yang dibuang bisa dilacak alasannya.
+\item \textbf{Data yang salah jangan bikin program berhenti total.} Lebih baik ditandai, dilaporkan, lalu diputuskan:
+      cukup peringatan, atau harus menghentikan proses.
+\item \textbf{Biarkan alat yang mengatur urutan.} dbt tahu sendiri tabel mana yang harus dibuat dulu.
+\item \textbf{Pemeriksaan harus dilakukan sebelum data dipakai.} Kalau diperiksa belakangan, data salah sudah terlanjur tersimpan.
+\item \textbf{Otomasi berarti data baru bisa masuk tanpa mengubah kode.} Cukup taruh file baru, pipeline yang mengerjakan.
+\item \textbf{Coba ulang hanya berguna untuk gangguan sementara}, misalnya koneksi putus. Data yang salah tidak akan benar sendiri.
+\item \textbf{Semua orang memakai lingkungan yang sama.} Dengan Codespaces, versi semua tools sama, jadi tidak ada lagi alasan ``di laptop saya jalan''.
 \end{enumerate}
+
+% ==================================================================
+\clearpage
+\section{Lampiran — Output asli dari terminal}
+Bagian ini adalah bukti: output asli dari komputer saat lab dijalankan.
+\textbf{Tidak perlu dibaca untuk memahami laporan di atas.}
+
+\subsection*{Part B}
+\result{b1_el.txt}{Memuat data CSV}
+\result{b5_counts.txt}{Jumlah baris di tiap tahap (pertanyaan 2)}
+\result{b6_dropped.txt}{3 baris yang dibuang}
+\result{b4_test.txt}{Pemeriksaan kualitas (dbt test)}
+\subsection*{Part C}
+\result{c1_run.txt}{Status langkah di Airflow}
+\result{c2_report.txt}{Laporan penjualan bulanan di log Airflow}
+\result{c3_xcom.txt}{Data yang dikirim antar langkah (XCom)}
+\subsection*{Part D}
+\result{d1_july.txt}{Data Juli masuk laporan}
+\result{d2_badfile.txt}{Isi file rusak}
+\result{d2_run.txt}{Status langkah saat data rusak}
+\result{d2_test_log.txt}{Pemeriksaan yang gagal}
+\result{d2_bad_row.txt}{Baris rusak yang sudah terlanjur tersimpan}
+\result{d2_dbt_build.txt}{Percobaan dbt build}
+\result{d3_fixed_run.txt}{Setelah file rusak dihapus}
+\subsection*{Part E}
+\result{e1_transform_test.txt}{Tabel dan pemeriksaan baru}
+\result{e_mart_sales_region_month.txt}{Penjualan per region per bulan}
+\result{e_mart_top5_products_per_category.txt}{Produk terlaris per kategori}
+\result{e_mart_revenue_growth.txt}{Pertumbuhan penjualan bulanan}
+\result{e_mart_top_customers.txt}{Customer dengan belanja terbesar}
+\result{e2_export.txt}{File CSV hasil export}
 
 \end{document}
