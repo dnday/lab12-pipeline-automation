@@ -1,0 +1,8 @@
++--------------+------------+------------+
+| table_schema | table_name | table_type |
+|   varchar    |  varchar   |  varchar   |
++--------------+------------+------------+
+| raw          | customers  | BASE TABLE |
+| raw          | products   | BASE TABLE |
+| raw          | sales      | BASE TABLE |
++--------------+------------+------------+

@@ -1,0 +1,7 @@
+run_id: manual_1795965063   state: success
+  check_source_files       success
+  extract_load             success
+  dbt_run                  success
+  dbt_test                 success
+  report                   success
+  export_monthly_revenue   success

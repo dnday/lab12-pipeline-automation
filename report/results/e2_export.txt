@@ -1,0 +1,8 @@
+ym,category,product_name,units_sold,revenue
+2024-01,Electronics,Phone,11,38500000.00
+2024-01,Electronics,Laptop,2,15000000.00
+2024-01,Furniture,Chair,10,14000000.00
+2024-01,Electronics,Monitor,2,4200000.00
+2024-01,Accessories,Backpack,7,2450000.00
+2024-01,Electronics,Headphones,9,2250000.00
+2024-01,Accessories,Keyboard,4,1600000.00

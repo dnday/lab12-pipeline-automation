@@ -6,3 +6,6 @@ logs/
 __pycache__/
 *.duckdb.wal
 dbt/.user.yml
+report/*.aux
+report/*.log
+report/*.out

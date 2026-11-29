@@ -1,0 +1,8 @@
+15 of 31 OK created sql table model dw.fact_sales ... [OK in 0.05s]
+23 of 31 FAIL 1 relationships_fact_sales_customer_id__customer_id__ref_dim_customer_  [FAIL 1 in 0.03s]
+27 of 31 OK created sql table model dw.mart_monthly_revenue ... [OK in 0.05s]
+28 of 31 SKIP relation dw.mart_sales_region_month ... [SKIP]
+29 of 31 OK created sql table model dw.mart_top5_products_per_category ... [OK in 0.04s]
+30 of 31 SKIP relation dw.mart_top_customers ... [SKIP]
+31 of 31 OK created sql table model dw.mart_revenue_growth ... [OK in 0.03s]
+Done. PASS=27 WARN=1 ERROR=1 SKIP=2 NO-OP=0 REUSED=0 TOTAL=31

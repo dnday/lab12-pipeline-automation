@@ -1,0 +1,2 @@
+check_source_files -> ['customers.csv', 'products.csv', 'sales_2024_h1.csv']
+extract_load -> {'customers': 20, 'products': 10, 'sales': 244}

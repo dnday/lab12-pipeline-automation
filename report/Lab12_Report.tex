@@ -1,0 +1,179 @@
+% Lab 12 - Data Pipeline Automation: quick report & lessons learned
+% Build: xelatex Lab12_Report.tex   (results/ = real outputs from the codespace run)
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{Arial}
+\setmonofont{Consolas}
+\usepackage{xcolor}
+\usepackage{fancyvrb}
+\usepackage{booktabs,tabularx}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+
+\definecolor{accent}{HTML}{1F4E79}
+\definecolor{boxbg}{HTML}{F3F5F8}
+\titleformat{\section}{\large\bfseries\color{accent}}{}{0pt}{}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\setlength{\emergencystretch}{3em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlist{nosep,leftmargin=1.2em}
+\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[R]{\footnotesize\color{gray}Lab 12 · page \thepage}
+
+% \result{file}{caption}: show one real output file
+\newcommand{\result}[2]{%
+  \par\smallskip{\small\textbf{#2}}\par\nopagebreak
+  \VerbatimInput[fontsize=\fontsize{7}{8.4}\selectfont,frame=leftline,
+    framerule=1.2pt,rulecolor=\color{accent},xleftmargin=4pt,framesep=5pt]{results/#1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\begin{document}
+
+{\LARGE\bfseries\color{accent} Lab 12 — Data Pipeline Automation}\par
+\smallskip
+Quick report \& lessons learned \quad·\quad repo: \url{https://github.com/dnday/lab12-pipeline-automation}
+
+\smallskip
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Environment & GitHub Codespaces (Part A, Option 1) \\
+Tools & Python 3.12 · Apache Airflow 3.4.0 · dbt Core 1.12.7 + dbt-duckdb 1.11.1 · DuckDB 2.0 \\
+Run & Full lab re-run from \code{make reset}; every box below is real output from that run \\
+\bottomrule
+\end{tabularx}
+
+% ------------------------------------------------------------------
+\section{Part B — Run the pipeline by hand}
+\code{make el} loads 3 raw tables, \code{make transform} builds the staging views and the \code{dw} star
+schema, \code{make test} runs the quality checks: \textbf{PASS=18, WARN=1, ERROR=0}
+(the lab's 18 tests + 1 \code{accepted\_values} test added in Part E).
+
+\result{b1_el.txt}{make el}
+\result{b2_tables.txt}{make tables (after el: only raw.*)}
+\result{b3_transform.txt}{make transform}
+\result{b4_test.txt}{make test}
+
+\subsection{B1 — pandas vs SQL in \code{stg\_sales.sql}}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+pandas (Practice 10) & dbt SQL \\ \midrule
+\code{pd.to\_datetime(errors="coerce")} & \code{try\_cast(trim(order\_date) as date)} \\
+\code{pd.to\_numeric(...).fillna(0)} & \code{coalesce(try\_cast(trim(quantity) as integer), 0)} \\
+\code{drop\_duplicates("order\_id")} & \code{qualify row\_number() over (partition by order\_id ...) = 1} \\
+drop negative quantity & \code{where quantity >= 0} \\
+\bottomrule
+\end{tabularx}
+
+\subsection{B2 — 244 rows in raw, 241 in fact: where did 3 go?}
+\result{b5_counts.txt}{Row count at every step}
+\result{b6_dropped.txt}{The removed rows, found in raw.sales}
+\begin{tabularx}{\linewidth}{@{}Xrl@{}}
+\toprule
+Step & Rows & Removed \\ \midrule
+\code{raw.sales} & 244 & — \\
+dedupe (\code{row\_number() ... = 1}) & 243 & order 1011 (duplicate) \\
+\code{where quantity >= 0} $\rightarrow$ \code{staging.stg\_sales} & 242 & order 1241 (quantity $-1$) \\
+\code{where order\_date is not null} $\rightarrow$ \code{dw.fact\_sales} & 241 & order 1242 (\code{not-a-date}) \\
+\bottomrule
+\end{tabularx}
+
+\subsection{B3 — Which test is the warning, and why not an error?}
+\code{not\_null\_stg\_sales\_order\_date}: 1 row, order 1242. In \code{staging/schema.yml} it has
+\code{severity: warn}. The bad date is a known and handled problem: the row stays in staging for auditing
+and is filtered out of \code{fact\_sales}. So it should be reported, but it must not stop the pipeline.
+\result{b7_warn_row.txt}{The row behind the warning}
+
+\subsection{B4 — How does dbt know \code{stg\_sales} comes before \code{fact\_sales}?}
+\code{fact\_sales.sql} says \code{\{\{ ref('stg\_sales') \}\}}. dbt reads every \code{ref()}/\code{source()},
+builds a dependency graph (DAG) and runs the models in that order. You never write the order yourself.
+
+% ------------------------------------------------------------------
+\section{Part C — Let Airflow run it}
+DAG \code{retail\_pipeline} was unpaused and triggered. All tasks are green.
+\result{c1_run.txt}{Triggered run (6 tasks: the lab's 5 + \code{export\_monthly\_revenue} from Part E)}
+\result{c2_report.txt}{report $\rightarrow$ Logs: monthly revenue}
+\result{c3_xcom.txt}{XCom: return values}
+
+\subsection{Found in \code{dags/retail\_pipeline.py}}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Schedule & \code{schedule="@daily"} (cron \code{0 0 * * *}), \code{catchup=False} \\
+Retries & \code{default\_args = \{"retries": 1, "retry\_delay": 20 s\}}; \code{dbt\_test} has \code{retries=0} \\
+Task order & \code{loaded >> dbt\_run >> dbt\_test >> report() >> export\_monthly\_revenue()} \\
+\bottomrule
+\end{tabularx}
+
+% ------------------------------------------------------------------
+\section{Part D — Automation in action}
+\subsection{Scenario 1 — new data arrives (\code{make new-day})}
+\result{d1_run.txt}{Triggered again: success}
+\result{d1_july.txt}{July 2024 is in the report, raw.sales 244 $\rightarrow$ 289. No code changed.}
+
+\subsection{Scenario 2 — bad data arrives (\code{make break})}
+\result{d2_badfile.txt}{data/raw/sales\_2024\_08\_orphan.csv}
+\result{d2_run.txt}{Triggered: failed}
+\result{d2_test_log.txt}{dbt\_test log}
+\begin{itemize}
+\item \textbf{Red task:} \code{dbt\_test}. The \code{relationships} test on \code{fact\_sales.customer\_id}
+      fails: customer 999 does not exist in \code{dim\_customer}.
+\item \textbf{Did not run:} \code{report} and \code{export\_monthly\_revenue} (\code{upstream\_failed}).
+      This is good: nobody receives a revenue report or CSV built on broken data.
+\end{itemize}
+\result{d3_fixed_run.txt}{After make fix: all green again}
+
+\subsection{Discussion — was the bad row already in the warehouse?}
+Yes. \code{dbt\_run} wrote it \emph{before} \code{dbt\_test} checked it (load first, check later):
+\result{d2_bad_row.txt}{SELECT * FROM dw.fact\_sales WHERE customer\_id = 999}
+\code{dbt build} runs each model's tests right after the model and skips what depends on a failed test:
+\result{d2_dbt_build.txt}{dbt build with the bad file}
+\code{fact\_sales} is still created, because tests run after a model is built. The failed test has two parents
+(\code{fact\_sales} and \code{dim\_customer}). So dbt skipped only the marts that use \emph{both}
+(\code{mart\_sales\_region\_month}, \code{mart\_top\_customers}), and still built \code{mart\_monthly\_revenue}.
+\textbf{To stop bad data before the warehouse:} test it earlier, e.g. a \code{relationships} test on
+\code{stg\_sales.customer\_id} $\rightarrow$ \code{stg\_customers} (staging is only a view), and use
+\code{dbt build} so the failure blocks every \code{dw} model.
+
+% ------------------------------------------------------------------
+\section{Part E — Exercises}
+\begin{tabularx}{\linewidth}{@{}rlX@{}}
+\toprule
+\# & Deliverable & How \\ \midrule
+1 & \code{mart\_sales\_region\_month} & join \code{dim\_customer} + \code{dim\_date}, group by month and region \\
+2 & \code{mart\_top5\_products\_per\_category} & \code{row\_number() over (partition by category)} + \code{qualify <= 5} \\
+3 & \code{mart\_revenue\_growth} & \code{lag(revenue) over (order by ym)} \\
+4 & \code{mart\_top\_customers} & total spending per customer, top 10 \\
+5 & new test & \code{accepted\_values} on \code{dim\_product.category} — PASS \\
+6 & new DAG task & \code{export\_monthly\_revenue} $\rightarrow$ \code{data/export/monthly\_revenue.csv} \\
+\bottomrule
+\end{tabularx}
+
+\result{e1_transform_test.txt}{make transform test (new parts)}
+\result{e_mart_sales_region_month.txt}{1. mart\_sales\_region\_month (first 12 rows)}
+\result{e_mart_top5_products_per_category.txt}{2. mart\_top5\_products\_per\_category}
+\result{e_mart_revenue_growth.txt}{3. mart\_revenue\_growth}
+\result{e_mart_top_customers.txt}{4. mart\_top\_customers}
+\result{e2_export.txt}{6. data/export/monthly\_revenue.csv (first lines)}
+
+\textbf{Problem hit:} DuckDB refused \code{QUALIFY} together with \code{GROUP BY ALL}
+(\emph{“not supported yet”}). Fixed with an explicit \code{group by p.category, p.product\_name}.
+
+% ------------------------------------------------------------------
+\section{Lessons learned}
+\begin{enumerate}
+\item \textbf{Split the script into tasks.} When something breaks, Airflow shows \emph{which} step is red, with its own log.
+\item \textbf{ELT: load raw first, clean in SQL.} \code{raw.*} keeps the source exactly as it came, so every dropped row can be traced (B2).
+\item \textbf{\code{try\_cast} + tests instead of crashing.} Bad values become NULL and a test reports them. \code{warn} vs \code{error} is a business decision.
+\item \textbf{\code{ref()} is the dependency graph.} dbt works out the build order. A new mart is just a new \code{.sql} file.
+\item \textbf{A test is only a gate if it runs before the data is used.} \code{run} then \code{test} lets bad rows reach \code{dw}. Test earlier or use \code{dbt build}.
+\item \textbf{Automation means no code change for new data.} The \code{sales\_*.csv} glob and the daily schedule picked up July by themselves.
+\item \textbf{Retries are for flaky failures, not bad data.} That is why \code{dbt\_test} has \code{retries=0}.
+\item \textbf{Same environment for everyone.} The dev container gives the same Python, Airflow and dbt versions on any machine.
+\end{enumerate}
+
+\end{document}

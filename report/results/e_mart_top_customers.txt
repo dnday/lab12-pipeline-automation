@@ -1,0 +1,15 @@
++-------------+----------------+------------+--------+---------------+
+| customer_id | customer_name  |   region   | orders |  total_spent  |
+|    int32    |    varchar     |  varchar   | int64  | decimal(38,2) |
++-------------+----------------+------------+--------+---------------+
+|          14 | Nanda Pratama  | Papua      |     19 |   65900000.00 |
+|           2 | Budi Santoso   | Kalimantan |     17 |   64200000.00 |
+|          18 | Sinta Dewi     | Sulawesi   |     21 |   57550000.00 |
+|          16 | Putri Ayu      | Papua      |     17 |   55650000.00 |
+|           6 | Fajar Nugroho  | Sulawesi   |     15 |   50600000.00 |
+|          20 | Wulan Sari     | Sumatera   |     13 |   48350000.00 |
+|          15 | Oki Setiawan   | Jawa       |     13 |   46050000.00 |
+|          17 | Rizky Ramadhan | Sumatera   |     15 |   44950000.00 |
+|           4 | Dewi Anggraini | Kalimantan |     12 |   44150000.00 |
+|          13 | Maya Rahma     | Sumatera   |     19 |   43000000.00 |
++-------------+----------------+------------+--------+---------------+

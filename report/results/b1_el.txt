@@ -1,0 +1,4 @@
+raw.customers    20 rows
+raw.products     10 rows
+raw.sales       244 rows
+Done.

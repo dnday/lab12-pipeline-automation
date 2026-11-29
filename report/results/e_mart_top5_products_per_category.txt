@@ -1,0 +1,15 @@
++-------------+--------------+------------+---------------+------------------+
+|  category   | product_name | units_sold |    revenue    | rank_in_category |
+|   varchar   |   varchar    |   int128   | decimal(38,2) |      int64       |
++-------------+--------------+------------+---------------+------------------+
+| Accessories | Keyboard     |         54 |   21600000.00 |                1 |
+| Accessories | Backpack     |         60 |   21000000.00 |                2 |
+| Accessories | Mouse        |         72 |   10800000.00 |                3 |
+| Electronics | Phone        |        104 |  364000000.00 |                1 |
+| Electronics | Laptop       |         25 |  187500000.00 |                2 |
+| Electronics | Monitor      |         20 |   42000000.00 |                3 |
+| Electronics | Headphones   |         88 |   22000000.00 |                4 |
+| Furniture   | Chair        |         67 |   93800000.00 |                1 |
+| Furniture   | Table        |         24 |   28800000.00 |                2 |
+| Furniture   | Bookshelf    |          6 |    5400000.00 |                3 |
++-------------+--------------+------------+---------------+------------------+

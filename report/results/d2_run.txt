@@ -1,0 +1,7 @@
+run_id: manual_1795965116   state: failed
+  check_source_files       success
+  extract_load             success
+  dbt_run                  success
+  dbt_test                 failed
+  report                   upstream_failed
+  export_monthly_revenue   upstream_failed

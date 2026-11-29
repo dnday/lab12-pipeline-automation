@@ -1,0 +1,8 @@
+8 of 12 OK created sql table model dw.mart_monthly_revenue ... [OK in 0.04s]
+9 of 12 OK created sql table model dw.mart_sales_region_month ... [OK in 0.04s]
+10 of 12 OK created sql table model dw.mart_top5_products_per_category ... [OK in 0.04s]
+11 of 12 OK created sql table model dw.mart_top_customers ... [OK in 0.04s]
+12 of 12 OK created sql table model dw.mart_revenue_growth ... [OK in 0.04s]
+Done. PASS=12 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=12
+1 of 19 PASS accepted_values_dim_product_category__Electronics__Furniture__Accessories  [PASS in 0.08s]
+Done. PASS=18 WARN=1 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=19

@@ -1,0 +1,13 @@
+1 of 12 OK created sql view model staging.stg_customers ... [OK in 0.09s]
+2 of 12 OK created sql view model staging.stg_products ... [OK in 0.03s]
+3 of 12 OK created sql view model staging.stg_sales ... [OK in 0.04s]
+4 of 12 OK created sql table model dw.dim_customer ... [OK in 0.10s]
+5 of 12 OK created sql table model dw.dim_product ... [OK in 0.02s]
+6 of 12 OK created sql table model dw.dim_date ... [OK in 0.03s]
+7 of 12 OK created sql table model dw.fact_sales ... [OK in 0.05s]
+8 of 12 OK created sql table model dw.mart_monthly_revenue ... [OK in 0.04s]
+9 of 12 OK created sql table model dw.mart_sales_region_month ... [OK in 0.03s]
+10 of 12 OK created sql table model dw.mart_top5_products_per_category ... [OK in 0.03s]
+11 of 12 OK created sql table model dw.mart_top_customers ... [OK in 0.03s]
+12 of 12 OK created sql table model dw.mart_revenue_growth ... [OK in 0.03s]
+Done. PASS=12 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=12
