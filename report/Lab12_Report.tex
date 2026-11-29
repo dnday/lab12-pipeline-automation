@@ -12,7 +12,7 @@
 \usepackage{titlesec}
 \usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
-\usepackage{fancyhdr}
+\usepackage{graphicx}
 \usepackage{needspace}
 \usepackage[most]{tcolorbox}
 
@@ -29,21 +29,27 @@
 \setlength{\parskip}{5pt}
 \renewcommand{\arraystretch}{1.25}
 \setlist{itemsep=2pt,leftmargin=1.3em}
-\pagestyle{fancy}\fancyhf{}\renewcommand{\headrulewidth}{0pt}
-\fancyfoot[R]{\footnotesize\color{gray}Lab 12 · halaman \thepage}
+\pagestyle{empty}
 
 \newcommand{\OK}{\textcolor{ok}{\textbf{Berhasil}}}
 \newcommand{\BAD}{\textcolor{bad}{\textbf{Gagal}}}
 \newcommand{\NO}{\textcolor{skip}{\textbf{Tidak dijalankan}}}
 \newtcolorbox{intinya}{colback=accent!7,colframe=accent!7,boxrule=0pt,arc=2pt,
   left=8pt,right=8pt,top=6pt,bottom=6pt}
-% \result{file}{judul}: satu output asli (hanya di Lampiran)
-\newcommand{\result}[2]{%
-  \par\smallskip\noindent\begin{minipage}{\linewidth}
-  {\small\textbf{#2}}\par\smallskip
-  \VerbatimInput[fontsize=\fontsize{7}{8.4}\selectfont,frame=leftline,
-    framerule=1.2pt,rulecolor=\color{accent},xleftmargin=4pt,framesep=5pt]{results/#1}
-  \end{minipage}\par\smallskip}
+\definecolor{termbg}{HTML}{1E1E1E}
+\definecolor{termfg}{HTML}{E6E6E6}
+% \term{file}{judul}: output asli terminal dalam kotak gelap
+\newcommand{\term}[2]{%
+  \begin{tcolorbox}[enhanced,breakable,colback=termbg,colframe=termbg,coltext=termfg,
+    colbacktitle=black!65,coltitle=white,boxrule=0pt,arc=3pt,left=6pt,right=6pt,top=3pt,bottom=3pt,
+    title={\scriptsize Terminal: #2}]
+  \VerbatimInput[fontsize=\fontsize{7}{8.4}\selectfont]{results/#1}
+  \end{tcolorbox}}
+% \shot[lebar]{gambar}{keterangan}: screenshot Airflow UI
+\newcommand{\shot}[3][\dimexpr\linewidth-8pt\relax]{%
+  \par\smallskip\noindent\begin{minipage}{\linewidth}\centering
+  \fcolorbox{black!25}{white}{\includegraphics[width=#1]{img/#2}}\par\smallskip
+  {\small\itshape Airflow: #3}\end{minipage}\par\medskip}
 
 \begin{document}
 
@@ -91,6 +97,9 @@ Kalau ada langkah yang gagal, langkah berikutnya tidak dijalankan.
 \bottomrule
 \end{tabularx}
 
+\term{b1_el.txt}{make el (memuat file CSV ke database)}
+\term{b4_test.txt}{make test (pemeriksaan kualitas)}
+
 \subsection{Pertanyaan 1 — Pembersihan data di pandas vs di dbt}
 Semua pembersihan yang dulu dilakukan dengan pandas sekarang ditulis sebagai SQL di dbt.
 Tugasnya sama persis:
@@ -117,6 +126,9 @@ Setelah buang quantity negatif & 242 & Pesanan 1241 (quantity $-1$) \\
 Setelah buang tanggal kosong (hasil akhir) & 241 & Pesanan 1242 (tanggal tertulis ``not-a-date'') \\
 \bottomrule
 \end{tabularx}
+
+\term{b5_counts.txt}{jumlah baris di tiap tahap}
+\term{b6_dropped.txt}{3 baris yang dibuang}
 
 \subsection{Pertanyaan 3 — Kenapa ada 1 peringatan, bukan error?}
 Peringatannya muncul karena pesanan 1242 tidak punya tanggal yang benar.
@@ -156,6 +168,13 @@ Laporan penjualan bulanan muncul otomatis di log.
       $\rightarrow$ cek kualitas $\rightarrow$ laporan.
 \end{itemize}
 
+\subsection{Tampilan di Airflow}
+\shot{c_graph.jpg}{urutan langkah (Graph). Semua kotak hijau = berhasil}
+\shot[0.85\linewidth]{c_run.jpg}{daftar langkah dalam satu kali jalan, semuanya \emph{Success}}
+\shot[0.85\linewidth]{c_report_log.jpg}{log langkah \emph{report}, berisi laporan penjualan per bulan}
+\shot[0.85\linewidth]{c_xcom.jpg}{XCom, yaitu data kecil yang dikirim antar langkah (jumlah baris yang dimuat)}
+\term{c1_run.txt}{status langkah, dicek dari terminal}
+
 % ==================================================================
 \section{Part D — Otomasi dalam praktik}
 \subsection{Skenario 1 — Data bulan Juli masuk}
@@ -164,6 +183,9 @@ File penjualan Juli ditaruh di folder data, lalu pipeline dijalankan lagi.
 \textbf{Data Juli langsung muncul di laporan tanpa mengubah kode sama sekali.}
 Jumlah baris penjualan naik dari 244 menjadi 289.
 \end{intinya}
+
+\shot[0.85\linewidth]{d1_report_log.jpg}{log laporan setelah data Juli masuk. Baris 2024-07 sekarang muncul}
+\term{d1_july.txt}{data Juli di laporan dan jumlah baris penjualan}
 
 \subsection{Skenario 2 — Data rusak masuk}
 \begin{intinya}
@@ -186,6 +208,12 @@ Pemeriksaan kualitas mendeteksinya, dan pipeline \textbf{berhenti sebelum membua
 \textbf{Kenapa ini bagus?} Laporan tidak dibuat dari data yang salah, jadi tidak ada yang menerima angka keliru.
 Setelah file rusak dihapus dan pipeline dijalankan lagi, \textbf{semua langkah kembali berhasil}.
 
+\term{d2_badfile.txt}{isi file rusak (customer 999)}
+\shot{d2_graph.jpg}{langkah cek kualitas merah (\emph{failed}), dua langkah terakhir oranye (\emph{upstream\_failed} = tidak dijalankan)}
+\shot[0.85\linewidth]{d2_run.jpg}{daftar langkah saat data rusak}
+\shot[0.85\linewidth]{d2_test_log.jpg}{log langkah cek kualitas: 1 error karena customer 999 tidak ada}
+\shot{d3_graph.jpg}{setelah file rusak dihapus, semua kembali hijau}
+
 \subsection{Diskusi — Apakah data rusak sudah terlanjur masuk database?}
 \textbf{Ya.} Langkah ``olah data'' sudah menyimpan baris rusak itu ke tabel hasil
 \emph{sebelum} langkah ``cek kualitas'' berjalan. Jadi urutannya \emph{simpan dulu, baru dicek}.
@@ -194,6 +222,9 @@ Setelah file rusak dihapus dan pipeline dijalankan lagi, \textbf{semua langkah k
 dbt punya perintah \texttt{dbt build} yang langsung memeriksa setiap tabel begitu selesai dibuat,
 lalu melewati tabel-tabel berikutnya kalau pemeriksaannya gagal. Saat dicoba, 2 tabel laporan memang tidak dibuat,
 tapi tabel fakta tetap terisi. Jadi pemeriksaan customer sebaiknya dipindah ke tahap paling awal (data bersih).
+
+\term{d2_bad_row.txt}{baris rusak yang sudah terlanjur tersimpan}
+\term{d2_dbt_build.txt}{percobaan dbt build}
 
 % ==================================================================
 \section{Part E — Latihan: laporan tambahan}
@@ -260,6 +291,14 @@ Accessories & 1. Keyboard & 54 & 21,6 jt \\
 \textbf{Kendala:} laporan produk terlaris sempat error karena ada cara penulisan SQL yang belum didukung DuckDB.
 Setelah ditulis dengan cara lain, laporannya berhasil.
 
+\subsection{Output terminal Part E}
+\term{e1_transform_test.txt}{make transform test (tabel dan pemeriksaan baru)}
+\term{e_mart_sales_region_month.txt}{penjualan per region per bulan}
+\term{e_mart_top5_products_per_category.txt}{produk terlaris per kategori}
+\term{e_mart_revenue_growth.txt}{pertumbuhan penjualan bulanan}
+\term{e_mart_top_customers.txt}{customer dengan belanja terbesar}
+\term{e2_export.txt}{file CSV hasil export}
+
 % ==================================================================
 \section{Pelajaran yang didapat}
 \begin{enumerate}
@@ -274,36 +313,5 @@ Setelah ditulis dengan cara lain, laporannya berhasil.
 \item \textbf{Coba ulang hanya berguna untuk gangguan sementara}, misalnya koneksi putus. Data yang salah tidak akan benar sendiri.
 \item \textbf{Semua orang memakai lingkungan yang sama.} Dengan Codespaces, versi semua tools sama, jadi tidak ada lagi alasan ``di laptop saya jalan''.
 \end{enumerate}
-
-% ==================================================================
-\clearpage
-\section{Lampiran — Output asli dari terminal}
-Bagian ini adalah bukti: output asli dari komputer saat lab dijalankan.
-\textbf{Tidak perlu dibaca untuk memahami laporan di atas.}
-
-\subsection*{Part B}
-\result{b1_el.txt}{Memuat data CSV}
-\result{b5_counts.txt}{Jumlah baris di tiap tahap (pertanyaan 2)}
-\result{b6_dropped.txt}{3 baris yang dibuang}
-\result{b4_test.txt}{Pemeriksaan kualitas (dbt test)}
-\subsection*{Part C}
-\result{c1_run.txt}{Status langkah di Airflow}
-\result{c2_report.txt}{Laporan penjualan bulanan di log Airflow}
-\result{c3_xcom.txt}{Data yang dikirim antar langkah (XCom)}
-\subsection*{Part D}
-\result{d1_july.txt}{Data Juli masuk laporan}
-\result{d2_badfile.txt}{Isi file rusak}
-\result{d2_run.txt}{Status langkah saat data rusak}
-\result{d2_test_log.txt}{Pemeriksaan yang gagal}
-\result{d2_bad_row.txt}{Baris rusak yang sudah terlanjur tersimpan}
-\result{d2_dbt_build.txt}{Percobaan dbt build}
-\result{d3_fixed_run.txt}{Setelah file rusak dihapus}
-\subsection*{Part E}
-\result{e1_transform_test.txt}{Tabel dan pemeriksaan baru}
-\result{e_mart_sales_region_month.txt}{Penjualan per region per bulan}
-\result{e_mart_top5_products_per_category.txt}{Produk terlaris per kategori}
-\result{e_mart_revenue_growth.txt}{Pertumbuhan penjualan bulanan}
-\result{e_mart_top_customers.txt}{Customer dengan belanja terbesar}
-\result{e2_export.txt}{File CSV hasil export}
 
 \end{document}
