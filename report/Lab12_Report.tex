@@ -29,6 +29,10 @@
 \pagestyle{empty}
 \renewcommand{\figurename}{Gambar}
 \captionsetup{font=small,labelfont=bf,skip=4pt}
+% Satu font untuk seluruh teks: nama file/kode di dalam kalimat ditulis miring, bukan monospace.
+% (Blok kode dan output terminal tetap monospace agar kolomnya rata.)
+\renewcommand{\texttt}[1]{\textit{#1}}
+\urlstyle{same}
 
 % Kode program (potongan file dari repo)
 \RecustomVerbatimEnvironment{Verbatim}{Verbatim}{fontsize=\small,frame=single,
@@ -353,19 +357,57 @@ Task ini terlihat pada Gambar~1 dan Gambar~2 dengan status success. Isi file yan
 
 % ==================================================================
 \section{Lessons Learned}
+Beberapa hal yang saya pelajari dari lab ini:
+
 \begin{enumerate}
-\item Memecah script Practice 10 menjadi beberapa task membuat sumber masalah lebih mudah
-      ditemukan. Pada skenario data rusak, Airflow langsung menandai \texttt{dbt\_test} sebagai
-      task yang gagal, jadi saya cukup membuka log task tersebut.
-\item Pola ELT (memuat data mentah dulu, membersihkannya di SQL) membuat setiap baris yang
-      dibuang tetap bisa ditelusuri, karena \texttt{raw.sales} masih menyimpan data aslinya.
-\item Test yang dijalankan setelah data ditulis hanya mendeteksi masalah, tidak mencegahnya.
-      Agar benar-benar menjadi penghalang, test perlu diletakkan di lapisan staging dan
-      dijalankan dengan \texttt{dbt build}.
-\item Dengan \texttt{ref()} dan pola file \texttt{sales\_*.csv}, menambah data atau mart baru
-      tidak memerlukan perubahan urutan maupun kode pipeline.
-\item Retry berguna untuk gangguan sementara seperti koneksi yang putus, bukan untuk data yang
-      salah. Karena itu \texttt{dbt\_test} memakai \texttt{retries=0}.
+\item \textbf{Pipeline yang dipecah menjadi task lebih mudah dirawat.} Di Practice 10 semua
+      proses ada dalam satu script, jadi kalau ada error saya harus membaca seluruh script untuk
+      mencari penyebabnya. Di lab ini setiap tahap menjadi task tersendiri. Saat data rusak masuk,
+      Airflow langsung menandai \texttt{dbt\_test} sebagai task yang gagal, dan saya cukup membuka
+      log task itu untuk menemukan bahwa masalahnya ada pada customer 999.
+
+\item \textbf{Data mentah sebaiknya disimpan apa adanya (ELT).} Data dimuat ke \texttt{raw.*}
+      tanpa diubah, lalu dibersihkan di SQL. Karena data aslinya masih ada, saya bisa menelusuri
+      tiga baris yang hilang sampai ke nomor order dan alasannya. Jika pembersihan dilakukan
+      sebelum data disimpan, baris-baris itu hilang tanpa jejak.
+
+\item \textbf{Data yang salah tidak harus menghentikan proses.} Dengan \texttt{try\_cast}, nilai
+      yang tidak valid berubah menjadi NULL dan kemudian ditangkap oleh test. Tingkat keparahannya
+      bisa diatur: tanggal rusak cukup diberi \texttt{warn} karena sudah disaring, sedangkan
+      customer yang tidak ada diberi \texttt{error} karena merusak relasi antar tabel. Keputusan
+      ini sebenarnya keputusan bisnis, bukan sekadar teknis.
+
+\item \textbf{Posisi test menentukan apakah data rusak bisa dicegah.} Pada skenario 2, test gagal
+      setelah baris rusak sudah tersimpan di \texttt{fact\_sales}. Percobaan dengan \texttt{dbt build}
+      juga menunjukkan bahwa \texttt{fact\_sales} tetap terisi. Artinya, test baru benar-benar
+      menjadi penghalang jika diletakkan sebelum data masuk ke tabel akhir, yaitu di lapisan staging.
+
+\item \textbf{Urutan eksekusi sebaiknya diurus oleh tool.} dbt menyusun urutan model dari
+      \texttt{ref()}, dan Airflow mengikuti urutan dari operator \texttt{>>}. Saat menambah empat mart
+      baru di Part E, saya tidak perlu mengatur urutan apa pun. Cukup menambah file SQL baru.
+
+\item \textbf{Otomasi berarti data baru tidak memerlukan perubahan kode.} Karena
+      \texttt{extract\_load} membaca semua file \texttt{sales\_*.csv}, data bulan Juli langsung ikut
+      terproses hanya dengan menaruh file baru. Ditambah jadwal \texttt{@daily}, pipeline bisa berjalan
+      tanpa campur tangan manual.
+
+\item \textbf{Retry hanya untuk gangguan sementara.} Retry berguna jika kegagalan disebabkan oleh
+      hal seperti koneksi atau file yang sedang dikunci. Data yang salah akan tetap salah berapa
+      kali pun diulang, sehingga \texttt{dbt\_test} memakai \texttt{retries=0} agar kegagalan
+      langsung terlihat.
+
+\item \textbf{Fitur SQL tiap database bisa berbeda.} Query top 5 produk sempat gagal karena DuckDB
+      belum mendukung \texttt{QUALIFY} bersama \texttt{GROUP BY ALL}. Pesan error dari dbt cukup
+      jelas sehingga masalahnya cepat diperbaiki dengan menulis kolom group by secara eksplisit.
+
+\item \textbf{Lingkungan yang seragam menghemat waktu.} Dengan Codespaces dan dev container, versi
+      Python, Airflow, dbt, dan DuckDB sudah sama untuk semua orang. Kendala yang saya temui justru
+      di luar kode, misalnya akses SSH ke codespace dan port forwarding untuk membuka UI Airflow,
+      dan semuanya bisa diselesaikan tanpa mengubah isi lab.
 \end{enumerate}
+
+Secara keseluruhan, lab ini menunjukkan bahwa pipeline yang baik bukan hanya pipeline yang bisa
+berjalan, tetapi juga pipeline yang jelas ketika gagal: tahu langkah mana yang bermasalah,
+menghentikan langkah berikutnya, dan menyimpan cukup jejak untuk menelusuri penyebabnya.
 
 \end{document}
